@@ -1,0 +1,35 @@
+<Project>
+  <!-- Common NINA 3 plugin setup. Set NINAPluginFolder (the folder name under
+       %LocalAppData%\NINA\Plugins\3.0.0\) before importing; import NinaPlugin.targets
+       at the end of the .csproj for the deploy steps. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <NINARoot Condition="'$(NINARoot)' == ''">C:\Program Files\N.I.N.A. - Nighttime Imaging 'N' Astronomy</NINARoot>
+    <!-- The imaging PC. NINARemoteAppDataPluginOut is the folder NINA really loads plugins
+         from there; NINARemotePluginOut is a separate staging share. -->
+    <NINARemoteHost Condition="'$(NINARemoteHost)' == ''">IMAGINGPC</NINARemoteHost>
+    <NINARemoteUser Condition="'$(NINARemoteUser)' == ''">observer</NINARemoteUser>
+    <!-- MSB3277: net8.0 BCL provides STJ v8; NINA ships STJ v9 transitively.
+         The conflict is structural and harmless — NINA's v9 wins at runtime. -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+  </PropertyGroup>
+
+  <!-- NINA SDK references — Private=false so they are NOT copied to output (NINA supplies them at runtime) -->
+  <ItemGroup>
+    <Reference Include="NINA.Core"                          HintPath="$(NINARoot)\NINA.Core.dll"                          Private="false" />
+    <Reference Include="NINA.Astrometry"                    HintPath="$(NINARoot)\NINA.Astrometry.dll"                    Private="false" />
+    <Reference Include="NINA.Image"                         HintPath="$(NINARoot)\NINA.Image.dll"                         Private="false" />
+    <Reference Include="NINA.WPF.Base"                      HintPath="$(NINARoot)\NINA.WPF.Base.dll"                      Private="false" />
+    <Reference Include="NINA.Plugin"                        HintPath="$(NINARoot)\NINA.Plugin.dll"                        Private="false" />
+    <Reference Include="NINA.Equipment"                     HintPath="$(NINARoot)\NINA.Equipment.dll"                     Private="false" />
+    <Reference Include="NINA.Profile"                       HintPath="$(NINARoot)\NINA.Profile.dll"                       Private="false" />
+    <Reference Include="NINA.Sequencer"                     HintPath="$(NINARoot)\NINA.Sequencer.dll"                     Private="false" />
+    <Reference Include="CommunityToolkit.Mvvm"              HintPath="$(NINARoot)\CommunityToolkit.Mvvm.dll"              Private="false" />
+    <Reference Include="System.ComponentModel.Composition"  HintPath="$(NINARoot)\System.ComponentModel.Composition.dll"  Private="false" />
+    <Reference Include="Newtonsoft.Json"                    HintPath="$(NINARoot)\Newtonsoft.Json.dll"                    Private="false" />
+  </ItemGroup>
+</Project>

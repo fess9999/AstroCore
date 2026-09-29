@@ -1,0 +1,25 @@
+# Arduino / PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+*.elf
+*.hex
+*.bin
+
+# .NET / Visual Studio
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.nupkg
+packages/
+
+# Claude Code local settings (personal overrides)
+.claude/settings.local.json
+
+
+# General
+*.log
+.DS_Store
+Thumbs.db

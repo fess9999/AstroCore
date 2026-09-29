@@ -1,0 +1,18 @@
+<Project>
+  <!-- Compiles AstroCore's shared C# source straight into the importing project.
+       Source-shared, not a DLL: NINA loads every plugin into one process, so two plugins
+       shipping different versions of the same AstroCore.dll would silently share whichever
+       loaded first. Import this from a plugin .csproj:
+         <Import Project="$(AstroCoreRoot)build\AstroCore.props" /> -->
+  <PropertyGroup>
+    <AstroCoreSrc>$(MSBuildThisFileDirectory)..\src\AstroCore\</AstroCoreSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AstroCoreSrc)**\*.cs"
+             Exclude="$(AstroCoreSrc)bin\**;$(AstroCoreSrc)obj\**"
+             Link="AstroCore\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="8.*" />
+  </ItemGroup>
+</Project>
