@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <NINAPluginOut>$(LocalAppData)\NINA\Plugins\3.0.0\$(NINAPluginFolder)</NINAPluginOut>
-    <NINARemotePluginOut>\$(NINARemoteHost)\Astro\N.I.N.A\$(NINAPluginFolder)</NINARemotePluginOut>
-    <NINARemoteAppDataPluginOut>\$(NINARemoteHost)\Users\$(NINARemoteUser)\AppData\Local\NINA\Plugins\3.0.0\$(NINAPluginFolder)</NINARemoteAppDataPluginOut>
+    <NINARemotePluginOut>\\$(NINARemoteHost)\Astro\N.I.N.A\$(NINAPluginFolder)</NINARemotePluginOut>
+    <NINARemoteAppDataPluginOut>\\$(NINARemoteHost)\Users\$(NINARemoteUser)\AppData\Local\NINA\Plugins\3.0.0\$(NINAPluginFolder)</NINARemoteAppDataPluginOut>
   </PropertyGroup>
 
   <Target Name="CheckNINAPluginFolder" BeforeTargets="Build">
@@ -18,14 +18,14 @@
 
   <!-- Copy to the imaging PC's staging share (pass -p:SkipRemoteDeploy=true to suppress;
        skipped automatically if the share is unreachable). -->
-  <Target Name="DeployPluginRemote" AfterTargets="Build" Condition="'$(SkipRemoteDeploy)' != 'true' AND Exists('\$(NINARemoteHost)\Astro\N.I.N.A')">
+  <Target Name="DeployPluginRemote" AfterTargets="Build" Condition="'$(SkipRemoteDeploy)' != 'true' AND Exists('\\$(NINARemoteHost)\Astro\N.I.N.A')">
     <MakeDir Directories="$(NINARemotePluginOut)" />
     <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(NINARemotePluginOut)" OverwriteReadOnlyFiles="true" />
     <Message Text="Plugin deployed to $(NINARemotePluginOut)" Importance="high" />
   </Target>
 
   <!-- Copy to the imaging PC's real NINA plugin folder — the one it actually loads from. -->
-  <Target Name="DeployPluginRemoteAppData" AfterTargets="Build" Condition="'$(SkipRemoteDeploy)' != 'true' AND Exists('\$(NINARemoteHost)\Users\$(NINARemoteUser)\AppData\Local')">
+  <Target Name="DeployPluginRemoteAppData" AfterTargets="Build" Condition="'$(SkipRemoteDeploy)' != 'true' AND Exists('\\$(NINARemoteHost)\Users\$(NINARemoteUser)\AppData\Local')">
     <MakeDir Directories="$(NINARemoteAppDataPluginOut)" />
     <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(NINARemoteAppDataPluginOut)" OverwriteReadOnlyFiles="true" />
     <Message Text="Plugin deployed to $(NINARemoteAppDataPluginOut)" Importance="high" />
