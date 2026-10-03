@@ -15,7 +15,7 @@ namespace AstroCore.Serial;
 ///
 /// Extracted from AutoPolarAlign's ApaSerial on 2026-09-29.
 /// </summary>
-public class LineSerialPort : IDisposable
+public class LineSerialPort : ISerialLink, IDisposable
 {
     private SerialPort? _port;
     private readonly ConcurrentQueue<string> _lineQueue = new();
