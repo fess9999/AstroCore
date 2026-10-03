@@ -120,10 +120,16 @@ public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
             if (string.Equals(value, _portName, StringComparison.OrdinalIgnoreCase)) return;
             _portName = value;
             Raise();
-            if (_link.IsConnected) _link.Disconnect();
+            if (_link.IsConnected) _link.Disconnect();   // explicit: raises no UnexpectedDisconnect
             ResetBackoff();
-            if (_wanted) _ = CheckNowAsync();
-            else         SetState(ConnectionState.Disconnected, "Disconnected");
+            _lostAt = null;
+            if (_wanted)
+            {
+                // Leave Connected before checking, or the check sees "connected" and does nothing.
+                SetState(ConnectionState.Waiting, $"Switching to {(value.Length > 0 ? value : "no port")}…");
+                _ = CheckNowAsync();
+            }
+            else SetState(ConnectionState.Disconnected, "Disconnected");
         }
     }
 
