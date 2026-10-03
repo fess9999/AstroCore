@@ -67,25 +67,73 @@ public sealed class JsonFile
     }
 
     /// <summary>
+    /// Delays between rename attempts. Their sum (0.75 s) bounds how long a denied save
+    /// blocks — saves can run on the UI thread — before the in-place fallback.
+    /// </summary>
+    public static IReadOnlyList<int> RenameRetryDelaysMs { get; } = new[] { 50, 100, 200, 400 };
+
+    /// <summary>
     /// Commit <paramref name="json"/> to <paramref name="path"/> via a temp file and an
     /// atomic rename — an interleaved concurrent write or a mid-write crash can only
-    /// corrupt the temp file, never the live file the next Load reads. Returns false and
-    /// logs (never throws) if the commit failed; the written .tmp is then left in place
-    /// for <see cref="ReadCandidates"/> to recover from.
+    /// corrupt the temp file, never the live file the next Load reads.
+    /// <para>
+    /// The rename is retried (<see cref="RenameRetryDelaysMs"/>), then falls back to
+    /// overwriting the file in place. On IMAGINGPC the rename was intermittently denied
+    /// with UnauthorizedAccessException (18 times on 2026-08-31, once on 09-04) with ACLs
+    /// and attributes ruled out — the shape of another process (AV, indexer, backup)
+    /// briefly holding the file without FILE_SHARE_DELETE. Such a handle blocks a rename
+    /// over the file but usually not a write into it. The in-place write is not atomic,
+    /// but the identical .tmp stays behind until it succeeds, so a torn write is still
+    /// recoverable through <see cref="ReadCandidates"/>.
+    /// </para>
+    /// Returns false and logs (never throws) only if both fail; the .tmp is then left in
+    /// place for <see cref="ReadCandidates"/> to recover from.
     /// </summary>
     public bool TryWrite(string path, string json)
     {
+        var    name = Path.GetFileName(path);
+        var    tmp  = TmpOf(path);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var tmp = TmpOf(path);
             File.WriteAllText(tmp, json);
-            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Log($"Save() failed to write {name}.tmp: {ex.GetType().Name}: {ex.Message}");
+            return false;
+        }
+
+        Exception? renameError = null;
+        for (int attempt = 0; attempt <= RenameRetryDelaysMs.Count; attempt++)
+        {
+            if (attempt > 0) Thread.Sleep(RenameRetryDelaysMs[attempt - 1]);
+            try
+            {
+                File.Move(tmp, path, overwrite: true);
+                if (attempt > 0)
+                    Log($"Save() committed {name} on rename attempt {attempt + 1} " +
+                        $"(earlier ones: {renameError!.GetType().Name}: {renameError.Message})");
+                return true;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                renameError = ex;
+            }
+        }
+
+        try
+        {
+            File.WriteAllText(path, json);
+            try { File.Delete(tmp); } catch { /* identical content, and older than the file now */ }
+            Log($"Save() committed {name} by writing in place — rename denied {RenameRetryDelaysMs.Count + 1} times " +
+                $"({renameError!.GetType().Name}: {renameError.Message})");
             return true;
         }
         catch (Exception ex)
         {
-            Log($"Save() failed to commit {Path.GetFileName(path)}: {ex.GetType().Name}: {ex.Message}");
+            Log($"Save() failed to commit {name}: rename {renameError!.GetType().Name}: {renameError.Message}; " +
+                $"in-place write {ex.GetType().Name}: {ex.Message}");
             return false;
         }
     }
