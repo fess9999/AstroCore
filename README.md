@@ -6,6 +6,7 @@ each as a git submodule at `external/AstroCore`.
 | Path | What |
 |---|---|
 | `src/AstroCore/Serial/LineSerialPort.cs` | USB serial link: port probe/IDENTIFY, boot-banner wait, reply queue, unsolicited-line routing |
+| `src/AstroCore/Serial/LineFields.cs` | Parses `KEY:value\|KEY:value` field lists by key; `nan` → `NaN` |
 | `src/AstroCore/Serial/SerialConnection.cs` | Plugin-level link state: auto-connect at NINA start, watch the configured port and reconnect on re-plug (back-off on failure), Connect / Disconnect / Scan commands; `ISerialLink` makes it testable |
 | `src/AstroCore/Persistence/JsonFile.cs` | Atomic JSON settings files under `%LocalAppData%\NINA\<app>` with `.tmp` recovery; a denied rename is retried, then written in place |
 | `src/AstroCore/Wpf/RelayCommands.cs` | `RelayCommand` / `AsyncRelayCommand` |
@@ -47,3 +48,14 @@ builds against the submodule's pinned version.
 
 115200 8N1, CRLF lines; `<TAG>:READY` on boot; `IDENTIFY` → `<TAG>:<version>`;
 `ERROR:<reason>` on failure; unsolicited telemetry carries its own prefix.
+
+A line carrying several values writes them as `KEY:value` fields joined by `|`, keys in
+`UPPER_SNAKE`, numbers in invariant culture, `nan` for a missing or failed reading:
+
+```
+IDLE|X:120|Y:-40|Z:0|AZ:80|ALT:0                     APA STATUS (leading bare word = state)
+T MS:2025|NARROW_DIE:26.59|NARROW_SKY:26.37|…        CloudSensor telemetry ("T " prefix)
+```
+
+Hosts look fields up by key (`LineFields.Parse`), never by position, so firmware can add
+fields without breaking an older plugin.
