@@ -5,9 +5,9 @@ each as a git submodule at `external/AstroCore`.
 
 | Path | What |
 |---|---|
-| `src/AstroCore/Serial/LineSerialPort.cs` | USB serial link: port probe/IDENTIFY, boot-banner wait, reply queue, unsolicited-line routing |
+| `src/AstroCore/Serial/LineSerialPort.cs` | USB serial link: port probe/IDENTIFY, boot-banner wait, reply queue, unsolicited-line routing, opt-in DTR reset on connect (`ResetOnConnect`) |
 | `src/AstroCore/Serial/LineFields.cs` | Parses `KEY:value\|KEY:value` field lists by key; `nan` → `NaN` |
-| `src/AstroCore/Serial/SerialConnection.cs` | Plugin-level link state: auto-connect at NINA start, watch the configured port and reconnect on re-plug (back-off on failure), Connect / Disconnect / Scan commands; `ISerialLink` makes it testable |
+| `src/AstroCore/Serial/SerialConnection.cs` | Plugin-level link state: auto-connect at NINA start, watch the configured port and reconnect on re-plug (back-off on failure), Connect / Disconnect / Scan commands, opt-in reconnect after silence (`SilenceTimeout`); `ISerialLink` makes it testable |
 | `src/AstroCore/Persistence/JsonFile.cs` | Atomic JSON settings files under `%LocalAppData%\NINA\<app>` with `.tmp` recovery; a denied rename is retried, then written in place |
 | `src/AstroCore/Wpf/RelayCommands.cs` | `RelayCommand` / `AsyncRelayCommand` |
 | `build/AstroCore.props` | Compiles the shared C# **source** into the importing plugin |

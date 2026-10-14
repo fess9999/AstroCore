@@ -15,6 +15,9 @@ public interface ISerialLink
     Task<bool> ConnectAsync(string comPort, CancellationToken ct = default);
     void Disconnect();
     event Action? UnexpectedDisconnect;
+
+    /// <summary>When the last line arrived; null = none since connect, or not tracked.</summary>
+    DateTime? LastLineUtc => null;
 }
 
 public enum ConnectionState
@@ -38,7 +41,7 @@ public enum ConnectionState
 /// <para>
 /// The port is watched, not hammered: every <see cref="PollInterval"/> it checks whether the
 /// configured port exists (<see cref="SerialPort.GetPortNames"/>, which opens nothing) and only
-/// opens it when it does. That matters on an Arduino Nano, which reboots on every open. A port
+/// opens it when it does. That matters on an Arduino Nano, which may reboot on an open. A port
 /// that is present but fails is retried after <see cref="RetryDelays"/>, not every poll.
 /// Auto-connect only ever opens the configured port; <see cref="ScanAsync"/>, which opens every
 /// accessible port in turn, runs only when asked.
@@ -47,6 +50,10 @@ public enum ConnectionState
 /// "Wanted" is the one piece of intent: set by <see cref="Start"/> from AutoConnect, by Connect,
 /// by a successful Scan and by turning AutoConnect on; cleared by Disconnect. While wanted, the
 /// connection is maintained — including after a manual Connect with AutoConnect off.
+/// </para>
+/// <para>
+/// A device that streams can also be watched for silence (<see cref="SilenceTimeout"/>): a
+/// port that stays open while the firmware has hung looks connected forever otherwise.
 /// </para>
 /// </summary>
 public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
@@ -61,6 +68,7 @@ public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
     private volatile bool _wanted;
     private int      _failures;
     private DateTime _nextAttemptUtc = DateTime.MinValue;
+    private DateTime _connectedUtc;
     private string?  _lostAt;
 
     public SerialConnection(ISerialLink link, string tag,
@@ -86,6 +94,15 @@ public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<TimeSpan> RetryDelays { get; set; } =
         new[] { TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(60) };
     public TimeSpan ScanTimeout { get; set; } = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// Drop and reconnect a link that has received nothing for this long (counted from the
+    /// connect if nothing came since). Null = off, the default: only for devices that send on
+    /// their own, and the link must track <see cref="ISerialLink.LastLineUtc"/>. Pair it with
+    /// <see cref="LineSerialPort.ResetOnConnect"/> so the reconnect also resets a hung board.
+    /// The reconnect is immediate; if the device then fails to identify, the usual back-off applies.
+    /// </summary>
+    public TimeSpan? SilenceTimeout { get; set; }
 
     /// <summary>
     /// Runs after IDENTIFY succeeds, before the state becomes Connected — the place for a
@@ -187,6 +204,7 @@ public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
     public async Task CheckNowAsync(CancellationToken ct = default)
     {
         RefreshPorts();
+        if (IsConnected) CheckSilence();
         if (!_wanted || IsConnected || State == ConnectionState.Scanning) return;
 
         if (string.IsNullOrWhiteSpace(PortName))
@@ -221,8 +239,9 @@ public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
                     throw new InvalidOperationException($"no {_tag} device answered");
                 if (AfterConnect is not null) await AfterConnect(ct);
 
-                _failures = 0;
-                _lostAt   = null;
+                _failures     = 0;
+                _lostAt       = null;
+                _connectedUtc = DateTime.UtcNow;
                 SetState(ConnectionState.Connected, $"Connected — {port} (firmware {_link.FirmwareVersion ?? "?"})");
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -315,6 +334,19 @@ public sealed class SerialConnection : INotifyPropertyChanged, IDisposable
         if (ports.SequenceEqual(_availablePorts, StringComparer.OrdinalIgnoreCase)) return;
         _availablePorts = ports;
         Raise(nameof(AvailablePorts));
+    }
+
+    private void CheckSilence()
+    {
+        if (SilenceTimeout is not { } limit) return;
+        var last = _link.LastLineUtc is { } t && t > _connectedUtc ? t : _connectedUtc;
+        if (DateTime.UtcNow - last < limit) return;
+
+        _link.Disconnect();   // explicit: raises no UnexpectedDisconnect
+        _lostAt = DateTime.Now.ToString("HH:mm:ss");
+        ResetBackoff();
+        SetState(_wanted ? ConnectionState.Waiting : ConnectionState.Disconnected,
+                 $"No data for {limit.TotalSeconds:0} s at {_lostAt}{(_wanted ? " — reconnecting" : "")}");
     }
 
     // ── Events from the link ──────────────────────────────────────────────────

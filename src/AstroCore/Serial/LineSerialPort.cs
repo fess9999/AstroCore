@@ -18,6 +18,7 @@ namespace AstroCore.Serial;
 public class LineSerialPort : ISerialLink, IDisposable
 {
     private SerialPort? _port;
+    private long _lastLineTicks;   // UTC ticks of the last line received, 0 = none yet
     private readonly ConcurrentQueue<string> _lineQueue = new();
     private readonly SemaphoreSlim _lineAvailable = new(0);
     private CancellationTokenSource? _readerCts;
@@ -30,6 +31,25 @@ public class LineSerialPort : ISerialLink, IDisposable
 
     /// <summary>Lines matching this are raised via <see cref="UnsolicitedLine"/>, not queued.</summary>
     public Func<string, bool> IsUnsolicited { get; init; } = _ => false;
+
+    /// <summary>
+    /// Reset the board on every connect by pulsing DTR. Opening the port alone resets a Nano
+    /// only sometimes: with DTR off, whether the driver glitches it on open is up to the
+    /// USB-serial chip (CloudSensor 2026-10-13: one reconnect reset it, the next didn't). Off by
+    /// default, because a reset loses whatever the firmware holds in RAM (AutoPolarAlign's
+    /// motor state). <see cref="ProbeAsync"/> (Scan) is unaffected.
+    /// </summary>
+    public bool ResetOnConnect { get; init; }
+
+    /// <summary>When the last line (reply or unsolicited) arrived, or null if none since connect.</summary>
+    public DateTime? LastLineUtc
+    {
+        get
+        {
+            long t = Interlocked.Read(ref _lastLineTicks);
+            return t == 0 ? null : new DateTime(t, DateTimeKind.Utc);
+        }
+    }
 
     /// <summary>Raised on the reader thread for every → command sent and ← line received.</summary>
     public event Action<string>? Logged;
@@ -71,7 +91,7 @@ public class LineSerialPort : ISerialLink, IDisposable
                 NewLine      = "\r\n"
             };
             await Task.Run(() => port.Open(), ct);
-            await Task.Delay(2000, ct);                       // Nano resets on open; wait out the bootloader
+            await Task.Delay(2000, ct);                       // a Nano may reset on open; wait out the bootloader
             try { if (port.BytesToRead > 0) port.ReadExisting(); } catch { }
             port.WriteLine("IDENTIFY");
             // A streaming device may interleave telemetry before the reply — read a few lines.
@@ -117,6 +137,8 @@ public class LineSerialPort : ISerialLink, IDisposable
         };
         // Open on a thread-pool thread so the UI stays responsive.
         await Task.Run(() => _port.Open(), ct);
+        Interlocked.Exchange(ref _lastLineTicks, 0);
+        if (ResetOnConnect) await PulseResetAsync(ct);
 
         _readerCts = new CancellationTokenSource();
         // ReadLoopAsync calls SerialPort.ReadLine() which is synchronous and blocks for up to
@@ -124,9 +146,10 @@ public class LineSerialPort : ISerialLink, IDisposable
         // on the UI thread (which would freeze NINA during every 2-second timeout cycle).
         _ = Task.Run(() => ReadLoopAsync(_readerCts.Token), _readerCts.Token);
 
-        // Opening the port resets the Nano (DTR) and the bootloader runs for ~1–2 s before setup()
-        // prints the banner. A fixed short wait let the banner arrive after the drain and get taken
-        // as the IDENTIFY reply (AutoPolarAlign run logs). Wait for the banner, then ask.
+        // After a reset (ResetOnConnect, or the open itself when the driver toggles DTR) the
+        // bootloader runs for ~1–2 s before setup() prints the banner. A fixed short wait let the
+        // banner arrive after the drain and get taken as the IDENTIFY reply (AutoPolarAlign run
+        // logs). Wait for the banner, then ask; without a reset it doesn't come and IDENTIFY decides.
         await WaitForBootBannerAsync(TimeSpan.FromSeconds(3), ct);
         DrainQueue();
 
@@ -139,6 +162,20 @@ public class LineSerialPort : ISerialLink, IDisposable
         bool ok = reply.StartsWith(Prefix, StringComparison.Ordinal);
         FirmwareVersion = ok ? reply[Prefix.Length..] : null;
         return ok;
+    }
+
+    // The Nano's auto-reset: DTR → 100 nF → RESET (10 kΩ pull-up). Asserting DTR drives the pin
+    // low and the capacitor passes that edge as a ~1 ms reset pulse. Deassert first so the
+    // assert is a real edge even if the driver left DTR on at open, then leave it off.
+    private async Task PulseResetAsync(CancellationToken ct)
+    {
+        var port = _port!;
+        port.DtrEnable = false;
+        await Task.Delay(50, ct);
+        port.DtrEnable = true;
+        await Task.Delay(100, ct);
+        port.DtrEnable = false;
+        Logged?.Invoke("→ (DTR reset)");
     }
 
     private async Task WaitForBootBannerAsync(TimeSpan max, CancellationToken ct)
@@ -249,6 +286,7 @@ public class LineSerialPort : ISerialLink, IDisposable
 
                 if (!string.IsNullOrEmpty(line))
                 {
+                    Interlocked.Exchange(ref _lastLineTicks, DateTime.UtcNow.Ticks);
                     Logged?.Invoke($"← {line}");
                     if (IsUnsolicited(line))
                     {
