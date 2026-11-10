@@ -16,7 +16,15 @@ public sealed class JsonFile
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NINA", appName);
 
-    /// <summary>%LocalAppData%\NINA\&lt;appName&gt; — home of the plugin's JSON files and logs\.</summary>
+    private JsonFile(string dir, bool _) => Dir = dir;
+
+    /// <summary>
+    /// A store rooted at <paramref name="dir"/> instead of %LocalAppData%\NINA\&lt;appName&gt;,
+    /// e.g. a temp folder so a test suite never touches the user's real files.
+    /// </summary>
+    public static JsonFile AtDirectory(string dir) => new(dir, true);
+
+    /// <summary>%LocalAppData%\NINA\&lt;appName&gt; (or the <see cref="AtDirectory"/> folder) — home of the plugin's JSON files and logs\.</summary>
     public string Dir { get; }
 
     public string PathOf(string fileName) => Path.Combine(Dir, fileName);
