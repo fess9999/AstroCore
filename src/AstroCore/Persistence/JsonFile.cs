@@ -26,7 +26,7 @@ public sealed class JsonFile
     /// <summary>
     /// Candidate payloads for <paramref name="path"/>, best first. A leftover .tmp newer
     /// than the committed file means a previous <see cref="TryWrite"/>'s write succeeded
-    /// but its atomic rename didn't (seen for real on IMAGINGPC 2026-07-10 and again all
+    /// but its atomic rename didn't (seen for real on the imaging PC 2026-07-10 and again all
     /// through 2026-08-31, where every rename failed with UnauthorizedAccessException), so
     /// the .tmp holds the newer truth and is offered first. The caller tries each in turn,
     /// skipping any that won't deserialize, so a corrupt .tmp costs nothing.
@@ -78,7 +78,7 @@ public sealed class JsonFile
     /// corrupt the temp file, never the live file the next Load reads.
     /// <para>
     /// The rename is retried (<see cref="RenameRetryDelaysMs"/>), then falls back to
-    /// overwriting the file in place. On IMAGINGPC the rename was intermittently denied
+    /// overwriting the file in place. On the imaging PC the rename was intermittently denied
     /// with UnauthorizedAccessException (18 times on 2026-08-31, once on 09-04) with ACLs
     /// and attributes ruled out — the shape of another process (AV, indexer, backup)
     /// briefly holding the file without FILE_SHARE_DELETE. Such a handle blocks a rename

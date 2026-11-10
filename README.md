@@ -11,7 +11,7 @@ each as a git submodule at `external/AstroCore`.
 | `src/AstroCore/Persistence/JsonFile.cs` | Atomic JSON settings files under `%LocalAppData%\NINA\<app>` with `.tmp` recovery; a denied rename is retried, then written in place |
 | `src/AstroCore/Wpf/RelayCommands.cs` | `RelayCommand` / `AsyncRelayCommand` |
 | `build/AstroCore.props` | Compiles the shared C# **source** into the importing plugin |
-| `build/NinaPlugin.props` / `.targets` | NINA SDK references + local and IMAGINGPC deploy targets |
+| `build/NinaPlugin.props` / `.targets` | NINA SDK references + local and opt-in remote deploy targets |
 | `firmware/AstroCore/` | Arduino library: `LineReader`, `Tokens` |
 
 ## Why source, not a DLL
@@ -32,6 +32,29 @@ avoids that.
 ...
 <Import Project="$(AstroCoreRoot)build\NinaPlugin.targets" />
 ```
+
+## Remote deploy
+
+A build always copies the plugin DLL to the local `%LocalAppData%\NINA\Plugins\3.0.0\<folder>`
+(`-p:SkipDeploy=true` turns that off). It can also copy to a separate imaging PC over SMB.
+That is off unless you configure it in `%LocalAppData%\AstroCore\deploy.props`, which lives
+outside the repo:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <!-- Copies to \\<host>\Users\<user>\AppData\Local\NINA\Plugins\3.0.0\<folder> -->
+    <NINARemoteHost>IMAGING-PC</NINARemoteHost>
+    <NINARemoteUser>observer</NINARemoteUser>
+    <!-- Optional extra copy to a staging share -->
+    <NINARemoteStagingDir>\\IMAGING-PC\Share\NINA</NINARemoteStagingDir>
+  </PropertyGroup>
+</Project>
+```
+
+Each remote target is skipped when its share is unreachable. `-p:SkipRemoteDeploy=true`
+skips both, which you need while NINA is running there and holds the DLL open.
+`-p:NINADeployProps=<path>` points at a different file.
 
 ## Firmware library
 
@@ -59,3 +82,7 @@ T MS:2025|NARROW_DIE:26.59|NARROW_SKY:26.37|…        CloudSensor telemetry ("T
 
 Hosts look fields up by key (`LineFields.Parse`), never by position, so firmware can add
 fields without breaking an older plugin.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

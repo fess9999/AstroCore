@@ -9,14 +9,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <NINARoot Condition="'$(NINARoot)' == ''">C:\Program Files\N.I.N.A. - Nighttime Imaging 'N' Astronomy</NINARoot>
-    <!-- The imaging PC. NINARemoteAppDataPluginOut is the folder NINA really loads plugins
-         from there; NINARemotePluginOut is a separate staging share. -->
-    <NINARemoteHost Condition="'$(NINARemoteHost)' == ''">IMAGINGPC</NINARemoteHost>
-    <NINARemoteUser Condition="'$(NINARemoteUser)' == ''">observer</NINARemoteUser>
     <!-- MSB3277: net8.0 BCL provides STJ v8; NINA ships STJ v9 transitively.
          The conflict is structural and harmless — NINA's v9 wins at runtime. -->
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
+    <!-- Optional per-machine deploy settings, kept outside the repo (README, "Remote deploy"). -->
+    <NINADeployProps Condition="'$(NINADeployProps)' == ''">$(LocalAppData)\AstroCore\deploy.props</NINADeployProps>
   </PropertyGroup>
+  <Import Project="$(NINADeployProps)" Condition="Exists('$(NINADeployProps)')" />
 
   <!-- NINA SDK references — Private=false so they are NOT copied to output (NINA supplies them at runtime) -->
   <ItemGroup>
