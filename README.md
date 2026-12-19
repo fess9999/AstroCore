@@ -1,7 +1,8 @@
 # AstroCore
 
-Shared code for the Astro DIY devices — **AutoPolarAlign** and **CloudSensor** — included in
-each as a git submodule at `external/AstroCore`.
+Shared code for the author's DIY astronomy devices, such as
+[AutoPolarAlign](https://github.com/fess9999/AutoPolarAlign), included in each as a git
+submodule at `external/AstroCore`.
 
 | Path | What |
 |---|---|
